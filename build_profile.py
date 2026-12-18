@@ -13,7 +13,7 @@ import html
 from pathlib import Path
 from typing import List, Tuple
 
-from PIL import Image, ImageChops, ImageEnhance, ImageFilter
+from PIL import Image, ImageEnhance, ImageFilter, ImageOps
 
 # ---------------------------------------------------------------------------
 # Configuration
@@ -28,24 +28,27 @@ CANVAS_W = 1120
 CANVAS_H = 630
 
 # ASCII grid parameters (compensated for ~0.6 monospace aspect ratio)
-# 90 cols * ~5.45px = ~490px; 51 rows * 9.55px = 487px -> crisp 1:1 square
-ASCII_COLS = 90
-ASCII_ROWS = 51
-ASCII_FONT_SIZE = 9.1
-ASCII_LINE_HEIGHT = 9.55
+# 100 cols * (8.0 * 0.6 = 4.8px) = 480px (~91.6% of 524px left panel)
+# 55 rows * 8.8px = 484px -> crisp 1:1 square proportion
+ASCII_COLS = 100
+ASCII_ROWS = 55
+ASCII_FONT_SIZE = 8.0
+ASCII_LINE_HEIGHT = 8.8
 
 # XML-safe dense ASCII ramp (dark -> bright, no <, >, &)
 ASCII_RAMP = " .:-=+*#%@"
 
-# Monochrome obsidian-to-silver palette (8 tones, dark -> bright)
+# Monochrome obsidian-to-silver palette:
+# index 0 = deep lineart/pupil, index 1-2 = lifted dark hair (#263244 - #3b4d66),
+# index 3-7 = midtones & bright skin highlights
 MONO_PALETTE = [
-    "#111827",
-    "#293548",
-    "#43556e",
-    "#64748b",
-    "#8b9eb3",
-    "#b2c2d6",
-    "#d1dce8",
+    "#0f172a",
+    "#2d3c52",
+    "#465b78",
+    "#5d738e",
+    "#7e94ae",
+    "#a4b8ce",
+    "#cddbe8",
     "#f1f5f9",
 ]
 
@@ -53,11 +56,10 @@ MONO_PALETTE = [
 SHARINGAN_COLOR = "#ff2a4b"
 
 # Image preprocessing tuning
-CONTRAST_FACTOR = 1.32
+CONTRAST_FACTOR = 1.25
 SHARPNESS_FACTOR = 2.0
-BRIGHTNESS_FACTOR = 1.05
-# Subtle dark-line boost so thin Edo Tensei cracks, eyebrows & bangs survive downsampling
-MIN_FILTER_BLEND = 0.22
+EDGE_DARKEN_WEIGHT = 0.55
+MIN_FILTER_BLEND = 0.28
 
 # Font stack (GitHub-safe monospace fallbacks)
 FONT_STACK = (
@@ -75,22 +77,36 @@ def center_crop_square(img: Image.Image) -> Image.Image:
     return img.crop((left, top, left + side, top + side))
 
 
-def is_sharingan_red(r: int, g: int, b: int, row: int, rows: int) -> bool:
+def is_sharingan_red(
+    r: int,
+    g: int,
+    b: int,
+    orig_lum: float,
+    row: int,
+    rows: int,
+) -> bool:
     """
-    Detect vivid red pixels belonging to Madara's Sharingan eyes while
-    excluding warm skin tones and dark reddish-brown collar/armor at bottom.
+    Detect vivid red pixels belonging to Madara's Sharingan iris while:
+    1. Excluding warm skin tones and dark brownish-red collar/armor at bottom.
+    2. Keeping the dark center pupil uncolored so the Sharingan ring reads clearly.
     """
-    in_eye_band = int(rows * 0.24) <= row <= int(rows * 0.44)
+    in_eye_band = int(rows * 0.25) <= row <= int(rows * 0.43)
+    if not in_eye_band:
+        return False
     dom = r - max(g, b)
-    if in_eye_band:
-        return r > 90 and dom > 40 and r > g * 1.45 and r > b * 1.45
-    return r > 155 and dom > 95 and r > g * 2.0 and r > b * 2.0
+    # Keep dark pupils dark (do not turn near-black pupil pixels red)
+    if orig_lum < 36 or r < 102:
+        return False
+    return dom > 46 and r > g * 1.50 and r > b * 1.50
 
 
 def build_ascii_rows(image_path: Path) -> Tuple[List[List[Tuple[str, str, bool]]], int]:
     """
     Convert Madara image into rows of RLE-merged (text, hex_color, is_red) spans.
-    Returns (rows_of_spans, sharingan_char_count).
+    Combines edge/lineart extraction with dark-hair shadow lift so:
+    - Hair silhouette fills the full left panel (#263244 - #3b4d66)
+    - Nose, mouth, chin, brows & Edo Tensei cracks stay razor-sharp
+    - Sharingan iris glows crimson while the black center pupil remains dark
     """
     if not image_path.exists():
         raise FileNotFoundError(f"Source image not found: {image_path}")
@@ -98,26 +114,37 @@ def build_ascii_rows(image_path: Path) -> Tuple[List[List[Tuple[str, str, bool]]
     img = Image.open(image_path).convert("RGB")
     img = center_crop_square(img)
 
-    # Clean color copy for accurate Sharingan red detection
+    # 1. Clean downsampled color map for Sharingan iris detection
     color_small = img.resize((ASCII_COLS, ASCII_ROWS), Image.Resampling.LANCZOS)
+    # Tight pupil probe: detect the small black pupil center inside each Sharingan
+    pupil_probe = (
+        ImageOps.grayscale(img)
+        .filter(ImageFilter.MinFilter(5))
+        .resize((ASCII_COLS, ASCII_ROWS), Image.Resampling.NEAREST)
+    )
 
-    # Luminance copy: preserve dark Edo Tensei cracks & hair contours before downsampling
-    enhanced = ImageEnhance.Contrast(img).enhance(CONTRAST_FACTOR)
-    enhanced = ImageEnhance.Sharpness(enhanced).enhance(SHARPNESS_FACTOR)
-    enhanced = ImageEnhance.Brightness(enhanced).enhance(BRIGHTNESS_FACTOR)
-    enhanced = enhanced.filter(ImageFilter.UnsharpMask(radius=1.3, percent=135, threshold=2))
+    # 2. High-res grayscale & edge/lineart extraction (preserves thin dark cracks & facial lines)
+    gray_hi = ImageOps.grayscale(img)
+    gray_hi = ImageEnhance.Contrast(gray_hi).enhance(CONTRAST_FACTOR)
+    gray_hi = ImageEnhance.Sharpness(gray_hi).enhance(SHARPNESS_FACTOR)
+    gray_hi = gray_hi.filter(ImageFilter.UnsharpMask(radius=1.4, percent=140, threshold=2))
 
-    # Blend a touch of MinFilter(3) so 2px dark Edo Tensei cracks & brow lines stay crisp
-    dark_lines = enhanced.filter(ImageFilter.MinFilter(3))
-    enhanced = Image.blend(enhanced, dark_lines, MIN_FILTER_BLEND)
+    # Extract crisp lineart edges & morphological dark lines before downsampling
+    edges_hi = gray_hi.filter(ImageFilter.FIND_EDGES)
+    edges_small = edges_hi.resize((ASCII_COLS, ASCII_ROWS), Image.Resampling.LANCZOS)
 
-    luma_small = enhanced.resize((ASCII_COLS, ASCII_ROWS), Image.Resampling.LANCZOS)
+    dark_lines_hi = gray_hi.filter(ImageFilter.MinFilter(3))
+    blended_hi = Image.blend(gray_hi, dark_lines_hi, MIN_FILTER_BLEND)
+    luma_small = blended_hi.resize((ASCII_COLS, ASCII_ROWS), Image.Resampling.LANCZOS)
+    raw_gray_small = ImageOps.grayscale(img).resize((ASCII_COLS, ASCII_ROWS), Image.Resampling.LANCZOS)
 
     c_px = color_small.load()
     l_px = luma_small.load()
+    e_px = edges_small.load()
+    rg_px = raw_gray_small.load()
+    pp_px = pupil_probe.load()
 
     ramp_max = len(ASCII_RAMP) - 1
-    pal_max = len(MONO_PALETTE) - 1
 
     rows_spans: List[List[Tuple[str, str, bool]]] = []
     red_count = 0
@@ -130,31 +157,55 @@ def build_ascii_rows(image_path: Path) -> Tuple[List[List[Tuple[str, str, bool]]
 
         for x in range(ASCII_COLS):
             cr, cg, cb = c_px[x, y]
-            lr, lg, lb = l_px[x, y]
+            raw_lum = float(rg_px[x, y])
+            base_lum = float(l_px[x, y])
+            edge_val = float(e_px[x, y])
+            pupil_dark = float(pp_px[x, y])
 
-            # Rec. 709 perceived luminance with gentle shadow lift so dark hair silhouette reads
-            lum = 0.2126 * lr + 0.7152 * lg + 0.0722 * lb
-            norm = max(0.0, min(1.0, lum / 255.0))
-            # Lift dark hair shadows slightly while keeping blacks deep
-            lifted = norm ** 0.86
+            # Subtract strong edges primarily on brighter skin/face regions so
+            # Edo Tensei cracks, nose, mouth, jaw, and brows carve crisp dark lines.
+            edge_penalty = edge_val * EDGE_DARKEN_WEIGHT if raw_lum > 48 else edge_val * 0.18
+            effective_lum = max(0.0, min(255.0, base_lum - edge_penalty))
 
-            red_flag = is_sharingan_red(cr, cg, cb, y, ASCII_ROWS)
+            # Check Sharingan iris while preserving dark center pupil
+            red_flag = is_sharingan_red(cr, cg, cb, raw_lum, y, ASCII_ROWS)
+            is_pupil = red_flag and pupil_dark < 22 and cr < 165
+            if is_pupil:
+                red_flag = False
+
             if red_flag:
                 red_count += 1
                 color = SHARINGAN_COLOR
-                red_strength = max(0.0, min(1.0, (cr - max(cg, cb)) / 135.0))
+                red_strength = max(0.0, min(1.0, (cr - max(cg, cb)) / 130.0))
                 char_idx = max(6, min(ramp_max, int(round(6 + red_strength * (ramp_max - 6)))))
                 ch = ASCII_RAMP[char_idx]
+            elif is_pupil:
+                # Keep black pupil center visibly dark inside the glowing red Sharingan ring
+                ch = "."
+                color = MONO_PALETTE[0]
             else:
-                char_idx = int(round(lifted * ramp_max))
-                pal_idx = int(round(lifted * pal_max))
-                # Ensure dark hair pixels (above pure black) still show faint texture
-                if norm > 0.06 and char_idx == 0:
-                    char_idx = 1
-                if norm > 0.08 and pal_idx == 0:
-                    pal_idx = 1
-                ch = ASCII_RAMP[char_idx]
-                color = MONO_PALETTE[pal_idx]
+                # Zone-aware tonal mapping:
+                # - True black lineart/cracks/pupils (< 14): dark recess so lines pop
+                # - Dark right/bang hair (14..38): lifted #2d3c52 with visible ':' / '-'
+                # - Mid-dark left hair (38..76): #465b78 with '=' / '+'
+                # - Face/skin & highlights (76..255): smooth high-detail ramp
+                if effective_lum < 14:
+                    ch = " " if effective_lum < 7 else "."
+                    color = MONO_PALETTE[0]
+                elif effective_lum < 38:
+                    ch = ":" if effective_lum < 22 else "-"
+                    color = MONO_PALETTE[1]
+                elif effective_lum < 76:
+                    ch = "=" if effective_lum < 56 else "+"
+                    color = MONO_PALETTE[2]
+                else:
+                    t = (effective_lum - 76.0) / (255.0 - 76.0)
+                    t = max(0.0, min(1.0, t))
+                    # Map 0..1 across ramp indices 3..9 ('='..'@') and palette 3..7
+                    char_idx = 3 + int(round(t * (ramp_max - 3)))
+                    pal_idx = 3 + int(round(t * (len(MONO_PALETTE) - 1 - 3)))
+                    ch = ASCII_RAMP[char_idx]
+                    color = MONO_PALETTE[pal_idx]
 
             if color == cur_color and red_flag == cur_red:
                 cur_chars.append(ch)
@@ -234,13 +285,13 @@ def render_btop_bars() -> str:
     ]
 
     out: List[str] = []
-    start_y = 288
+    start_y = 290
     row_step = 34
-    bar_x = 664
-    total_blocks = 20
-    block_w = 7
+    bar_x = 674
+    total_blocks = 16
+    block_w = 8
     block_gap = 2
-    block_h = 11
+    block_h = 12
 
     for idx, (label, pct, color, stack, delay) in enumerate(items):
         y = start_y + idx * row_step
@@ -248,19 +299,19 @@ def render_btop_bars() -> str:
 
         out.append('  <g class="telemetry-row">')
         out.append(
-            f'    <text x="566" y="{y}" class="mono-sm" fill="#e2e8f0" font-weight="700">'
+            f'    <text x="566" y="{y}" class="mono-telemetry" fill="#e2e8f0" font-weight="700">'
             f"{html.escape(label)}</text>"
         )
 
         # Background dim btop blocks
-        out.append(f'    <g transform="translate({bar_x}, {y - 9})">')
+        out.append(f'    <g transform="translate({bar_x}, {y - 10})">')
         for b in range(total_blocks):
             bx = b * (block_w + block_gap)
             out.append(
                 f'      <rect x="{bx}" y="0" width="{block_w}" height="{block_h}" '
                 f'rx="1.5" fill="#1e293b"/>'
             )
-        # Animated filled blocks (both = backwards + forwards so static viewers show full bar)
+        # Animated filled blocks
         out.append(
             f'      <g class="bar-fill" style="animation-delay: {delay:.2f}s;">'
         )
@@ -275,11 +326,11 @@ def render_btop_bars() -> str:
 
         # Percentage and stack summary
         out.append(
-            f'    <text x="854" y="{y}" class="mono-sm" fill="{color}" font-weight="700">'
+            f'    <text x="844" y="{y}" class="mono-telemetry" fill="{color}" font-weight="700">'
             f"{pct}%</text>"
         )
         out.append(
-            f'    <text x="896" y="{y}" class="mono-xs" fill="#94a3b8">'
+            f'    <text x="888" y="{y}" class="mono-stack" fill="#94a3b8">'
             f"{html.escape(stack)}</text>"
         )
         out.append("  </g>")
@@ -289,7 +340,8 @@ def render_btop_bars() -> str:
 
 def generate_svg(rows_spans: List[List[Tuple[str, str, bool]]]) -> str:
     """Assemble the complete animated terminal profile SVG."""
-    # Left panel inner viewport: x=20..532 (w=512), y=78..580 (h=502)
+    # Left panel inner viewport: x=14..538 (w=524), y=48..584 (h=536)
+    # Header bar: y=48..76 (h=28). Inner clip: x=20..532 (w=512), y=78..580 (h=502)
     ascii_block_w = ASCII_COLS * (ASCII_FONT_SIZE * 0.6)
     ascii_block_h = ASCII_ROWS * ASCII_LINE_HEIGHT
     ascii_x = 20.0 + (512.0 - ascii_block_w) / 2.0
@@ -313,7 +365,7 @@ def generate_svg(rows_spans: List[List[Tuple[str, str, bool]]]) -> str:
     </linearGradient>
 
     <filter id="sharingan-glow" x="-30%" y="-30%" width="160%" height="160%">
-      <feGaussianBlur stdDeviation="2.4" result="blur"/>
+      <feGaussianBlur stdDeviation="2.2" result="blur"/>
       <feMerge>
         <feMergeNode in="blur"/>
         <feMergeNode in="SourceGraphic"/>
@@ -331,21 +383,24 @@ def generate_svg(rows_spans: List[List[Tuple[str, str, bool]]]) -> str:
       letter-spacing: 0.1px;
     }}
     .panel-title {{
-      font-size: 11px;
+      font-size: 11.5px;
       font-weight: 700;
       letter-spacing: 0.8px;
     }}
     .mono-json {{
-      font-size: 12.5px;
+      font-size: 14px;
     }}
-    .mono-sm {{
-      font-size: 11.5px;
+    .mono-telemetry {{
+      font-size: 13.5px;
+    }}
+    .mono-stack {{
+      font-size: 12.5px;
     }}
     .mono-xs {{
       font-size: 11px;
     }}
     .mono-git {{
-      font-size: 11.5px;
+      font-size: 13.5px;
     }}
     .nvim-text {{
       font-size: 11.5px;
@@ -374,7 +429,7 @@ def generate_svg(rows_spans: List[List[Tuple[str, str, bool]]]) -> str:
 
     @keyframes sharinganPulse {{
       0%, 100% {{ opacity: 1; }}
-      50% {{ opacity: 0.52; }}
+      50% {{ opacity: 0.55; }}
     }}
     .sharingan-layer {{
       animation: sharinganPulse 2.8s ease-in-out infinite;
@@ -425,20 +480,17 @@ def generate_svg(rows_spans: List[List[Tuple[str, str, bool]]]) -> str:
     <!-- Left tmux windows -->
     <text x="16" y="21.5" class="topbar-text" xml:space="preserve"><tspan fill="#38bdf8" font-weight="700">[0] yasgudman@vps</tspan><tspan fill="#334155">   </tspan><tspan fill="#f43f5e" font-weight="700">1:profile*</tspan><tspan fill="#334155">   </tspan><tspan fill="#94a3b8">2:agents</tspan><tspan fill="#334155">   </tspan><tspan fill="#94a3b8">3:3d-lab</tspan></text>
 
-    <!-- Right tmux status (explicit left-anchored x for universal SVG renderer compatibility) -->
-    <text x="824" y="21.5" class="topbar-text" xml:space="preserve"><tspan class="active-blink" fill="#4ade80" font-weight="700">[ACTIVE]</tspan><tspan fill="#475569"> | </tspan><tspan fill="#94a3b8">cpu: </tspan><tspan fill="#e2e8f0">14%</tspan><tspan fill="#475569"> | </tspan><tspan fill="#94a3b8">mem: </tspan><tspan fill="#e2e8f0">28%</tspan><tspan fill="#475569"> | </tspan><tspan fill="#cbd5e1">19:28:26</tspan></text>
+    <!-- Right tmux status (text-anchor="end" with 20px safe margin from right edge) -->
+    <text x="1100" y="21.5" text-anchor="end" class="topbar-text" xml:space="preserve"><tspan class="active-blink" fill="#4ade80" font-weight="700">[ACTIVE]</tspan><tspan fill="#475569"> | </tspan><tspan fill="#94a3b8">cpu: </tspan><tspan fill="#e2e8f0">14%</tspan><tspan fill="#475569"> | </tspan><tspan fill="#94a3b8">mem: </tspan><tspan fill="#e2e8f0">28%</tspan><tspan fill="#475569"> | </tspan><tspan fill="#cbd5e1">19:28:26</tspan></text>
   </g>
 
-  <!-- 2. LEFT PANEL: ASCII // MADARA.RAW -->
+  <!-- 2. LEFT PANEL: YASTARO -->
   <g id="panel-madara">
     <rect x="14" y="48" width="524" height="536" rx="6" fill="#0d131c" stroke="#334155" stroke-width="1"/>
     <path d="M 14 54 Q 14 48 20 48 L 532 48 Q 538 48 538 54 L 538 76 L 14 76 Z" fill="#111927"/>
     <line x1="14" y1="76" x2="538" y2="76" stroke="#334155" stroke-width="1"/>
-    <circle cx="28" cy="62" r="3.5" fill="#f43f5e"/>
-    <circle cx="40" cy="62" r="3.5" fill="#fbbf24"/>
-    <circle cx="52" cy="62" r="3.5" fill="#4ade80"/>
-    <text x="66" y="65.5" class="panel-title" fill="#94a3b8">ASCII // <tspan fill="#38bdf8">MADARA.RAW</tspan></text>
-    <text x="524" y="65.5" text-anchor="end" class="mono-xs" fill="#475569">{ASCII_COLS}x{ASCII_ROWS}</text>
+    <text x="28" y="66" class="panel-title" fill="#38bdf8">YASTARO</text>
+    <text x="522" y="65.5" text-anchor="end" class="mono-xs" fill="#475569">{ASCII_COLS}x{ASCII_ROWS}</text>
 
     <g clip-path="url(#madara-clip)">
 {ascii_svg}
@@ -453,7 +505,7 @@ def generate_svg(rows_spans: List[List[Tuple[str, str, bool]]]) -> str:
     <rect x="550" y="48" width="556" height="172" rx="6" fill="#0d131c" stroke="#334155" stroke-width="1"/>
     <path d="M 550 54 Q 550 48 556 48 L 1100 48 Q 1106 48 1106 54 L 1106 76 L 550 76 Z" fill="#111927"/>
     <line x1="550" y1="76" x2="1106" y2="76" stroke="#334155" stroke-width="1"/>
-    <text x="566" y="65.5" class="panel-title" fill="#38bdf8">$ <tspan fill="#e2e8f0">cat identity.json</tspan></text>
+    <text x="566" y="66" class="panel-title" fill="#38bdf8">$ <tspan fill="#e2e8f0">cat identity.json</tspan></text>
 
     <g class="mono-json">
       <text x="566" y="99" fill="#64748b">{{</text>
@@ -462,16 +514,16 @@ def generate_svg(rows_spans: List[List[Tuple[str, str, bool]]]) -> str:
       <text x="584" y="156" xml:space="preserve"><tspan fill="#38bdf8">"location"</tspan><tspan fill="#64748b">: </tspan><tspan fill="#a7f3d0">"Jakarta, ID"</tspan><tspan fill="#64748b">,</tspan></text>
       <text x="584" y="175" xml:space="preserve"><tspan fill="#38bdf8">"env"</tspan><tspan fill="#64748b">: </tspan><tspan fill="#a7f3d0">"Ubuntu VPS + tmux + Tailscale"</tspan><tspan fill="#64748b">,</tspan></text>
       <text x="584" y="194" xml:space="preserve"><tspan fill="#38bdf8">"role"</tspan><tspan fill="#64748b">: </tspan><tspan fill="#f472b6">"Web 3D &amp; AI Agent Builder"</tspan></text>
-      <text x="566" y="211" fill="#64748b">}}</text>
+      <text x="566" y="212" fill="#64748b">}}</text>
     </g>
   </g>
 
-  <!-- 4. MIDDLE-RIGHT PANEL: STACK // TELEMETRY -->
+  <!-- 4. MIDDLE-RIGHT PANEL: STACK TELEMETRY -->
   <g id="panel-telemetry">
     <rect x="550" y="232" width="556" height="180" rx="6" fill="#0d131c" stroke="#334155" stroke-width="1"/>
     <path d="M 550 238 Q 550 232 556 232 L 1100 232 Q 1106 232 1106 238 L 1106 260 L 550 260 Z" fill="#111927"/>
     <line x1="550" y1="260" x2="1106" y2="260" stroke="#334155" stroke-width="1"/>
-    <text x="566" y="249.5" class="panel-title" fill="#94a3b8">STACK // <tspan fill="#38bdf8">TELEMETRY</tspan></text>
+    <text x="566" y="250" class="panel-title" fill="#94a3b8">STACK <tspan fill="#38bdf8">TELEMETRY</tspan></text>
     <text x="1090" y="249.5" text-anchor="end" class="mono-xs" fill="#475569">btop v1.3</text>
 
 {btop_svg}
@@ -482,16 +534,16 @@ def generate_svg(rows_spans: List[List[Tuple[str, str, bool]]]) -> str:
     <rect x="550" y="424" width="556" height="160" rx="6" fill="#0d131c" stroke="#334155" stroke-width="1"/>
     <path d="M 550 430 Q 550 424 556 424 L 1100 424 Q 1106 424 1106 430 L 1106 452 L 550 452 Z" fill="#111927"/>
     <line x1="550" y1="452" x2="1106" y2="452" stroke="#334155" stroke-width="1"/>
-    <text x="566" y="441.5" class="panel-title" fill="#38bdf8">$ <tspan fill="#e2e8f0">git log --oneline -3</tspan></text>
+    <text x="566" y="442" class="panel-title" fill="#38bdf8">$ <tspan fill="#e2e8f0">git log --oneline -3</tspan></text>
 
     <g class="mono-git">
-      <text x="566" y="480" class="commit-1" xml:space="preserve"><tspan fill="#f43f5e" font-weight="700">*</tspan> <tspan fill="#fbbf24">7f3a1c</tspan> <tspan fill="#38bdf8">(main)</tspan> <tspan fill="#e2e8f0">mavvlaptop.biz.id - web platform</tspan></text>
-      <text x="566" y="505" class="commit-2" xml:space="preserve"><tspan fill="#f43f5e" font-weight="700">*</tspan> <tspan fill="#fbbf24">4b9e2d</tspan> <tspan fill="#4ade80">(feat/3d)</tspan> <tspan fill="#e2e8f0">3d-test - 3D landing page</tspan></text>
-      <text x="566" y="530" class="commit-3" xml:space="preserve"><tspan fill="#f43f5e" font-weight="700">*</tspan> <tspan fill="#fbbf24">1c8d0a</tspan> <tspan fill="#c084fc">(video)</tspan> <tspan fill="#e2e8f0">motionpruy - motion pipeline</tspan></text>
+      <text x="566" y="481" class="commit-1" xml:space="preserve"><tspan fill="#f43f5e" font-weight="700">*</tspan> <tspan fill="#fbbf24">7f3a1c</tspan> <tspan fill="#38bdf8">(main)</tspan> <tspan fill="#e2e8f0">mavvlaptop.biz.id - web platform</tspan></text>
+      <text x="566" y="507" class="commit-2" xml:space="preserve"><tspan fill="#f43f5e" font-weight="700">*</tspan> <tspan fill="#fbbf24">4b9e2d</tspan> <tspan fill="#4ade80">(feat/3d)</tspan> <tspan fill="#e2e8f0">3d-test - 3D landing page</tspan></text>
+      <text x="566" y="533" class="commit-3" xml:space="preserve"><tspan fill="#f43f5e" font-weight="700">*</tspan> <tspan fill="#fbbf24">1c8d0a</tspan> <tspan fill="#c084fc">(video)</tspan> <tspan fill="#e2e8f0">motionpruy - motion pipeline</tspan></text>
     </g>
 
     <!-- Shell prompt + blinking cyan block cursor -->
-    <text x="566" y="564" class="mono-git" xml:space="preserve"><tspan fill="#4ade80" font-weight="700">yasgudman@vps</tspan><tspan fill="#64748b">:</tspan><tspan fill="#38bdf8" font-weight="700">~</tspan><tspan fill="#94a3b8">$ </tspan><tspan class="cursor-blink" fill="#38bdf8">&#9608;</tspan></text>
+    <text x="566" y="566" class="mono-git" xml:space="preserve"><tspan fill="#4ade80" font-weight="700">yasgudman@vps</tspan><tspan fill="#64748b">:</tspan><tspan fill="#38bdf8" font-weight="700">~</tspan><tspan fill="#94a3b8">$ </tspan><tspan class="cursor-blink" fill="#38bdf8">&#9608;</tspan></text>
   </g>
 
   <!-- 6. BOTTOM NEOVIM POWERLINE BAR (height 32px) -->
@@ -507,8 +559,8 @@ def generate_svg(rows_spans: List[List[Tuple[str, str, bool]]]) -> str:
     <text x="16" y="618" class="nvim-text" fill="#ffffff" font-weight="700">NORMAL</text>
     <text x="112" y="618" class="nvim-text" fill="#e2e8f0">yasgudman/README.md</text>
 
-    <!-- Right status segments (explicit left-anchored x for universal SVG renderer compatibility) -->
-    <text x="826" y="618" class="nvim-text" xml:space="preserve"><tspan fill="#475569">| </tspan><tspan fill="#38bdf8">git:(main)</tspan><tspan fill="#475569"> | </tspan><tspan fill="#94a3b8">UTF-8</tspan><tspan fill="#475569"> | </tspan><tspan fill="#94a3b8">LINUX</tspan><tspan fill="#475569"> | </tspan><tspan fill="#e2e8f0">100% &#8801;</tspan><tspan fill="#475569"> | </tspan><tspan fill="#cbd5e1">1:1</tspan></text>
+    <!-- Right status segments (text-anchor="end" with 20px safe margin from right edge) -->
+    <text x="1100" y="618" text-anchor="end" class="nvim-text" xml:space="preserve"><tspan fill="#475569">| </tspan><tspan fill="#38bdf8">git:(main)</tspan><tspan fill="#475569"> | </tspan><tspan fill="#94a3b8">UTF-8</tspan><tspan fill="#475569"> | </tspan><tspan fill="#94a3b8">LINUX</tspan><tspan fill="#475569"> | </tspan><tspan fill="#e2e8f0">100% &#8801;</tspan><tspan fill="#475569"> | </tspan><tspan fill="#cbd5e1">1:1</tspan></text>
   </g>
 </svg>
 '''
