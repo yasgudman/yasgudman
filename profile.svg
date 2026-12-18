@@ -218,7 +218,7 @@
     <g class="mono-json">
       <text x="566" y="99" fill="#64748b">{</text>
       <text x="584" y="118" xml:space="preserve"><tspan fill="#38bdf8">"user"</tspan><tspan fill="#64748b">: </tspan><tspan fill="#4ade80">"yasgudman"</tspan><tspan fill="#64748b">,</tspan></text>
-      <text x="584" y="137" xml:space="preserve"><tspan fill="#38bdf8">"alias"</tspan><tspan fill="#64748b">: </tspan><tspan fill="#fbbf24">"Cob"</tspan><tspan fill="#64748b">,</tspan></text>
+      <text x="584" y="137" xml:space="preserve"><tspan fill="#38bdf8">"alias"</tspan><tspan fill="#64748b">: </tspan><tspan fill="#fbbf24">"Yas"</tspan><tspan fill="#64748b">,</tspan></text>
       <text x="584" y="156" xml:space="preserve"><tspan fill="#38bdf8">"location"</tspan><tspan fill="#64748b">: </tspan><tspan fill="#a7f3d0">"Jakarta, ID"</tspan><tspan fill="#64748b">,</tspan></text>
       <text x="584" y="175" xml:space="preserve"><tspan fill="#38bdf8">"env"</tspan><tspan fill="#64748b">: </tspan><tspan fill="#a7f3d0">"Ubuntu VPS + tmux + Tailscale"</tspan><tspan fill="#64748b">,</tspan></text>
       <text x="584" y="194" xml:space="preserve"><tspan fill="#38bdf8">"role"</tspan><tspan fill="#64748b">: </tspan><tspan fill="#f472b6">"Web 3D &amp; AI Agent Builder"</tspan></text>
