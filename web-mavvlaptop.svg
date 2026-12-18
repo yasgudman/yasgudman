@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="276" height="44" viewBox="0 0 276 44" role="img" aria-label="mavvlaptop.biz.id">
+  <title>mavvlaptop.biz.id</title>
+  <style>
+    text {
+      font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-variant-ligatures: none;
+    }
+    .tag { font-size: 9.5px; font-weight: 700; letter-spacing: 0.7px; }
+    .domain { font-size: 12.5px; font-weight: 700; }
+    .arrow { font-size: 13px; }
+    @keyframes dotPulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
+    .dot { animation: dotPulse 2.2s ease-in-out infinite; }
+  </style>
+
+  <!-- Card background & border -->
+  <rect x="0.5" y="0.5" width="275" height="43" rx="6" fill="#0d131c" stroke="#334155" stroke-width="1"/>
+  <!-- Left accent bar -->
+  <rect x="0.5" y="0.5" width="4" height="43" rx="2" fill="#38bdf8"/>
+
+  <!-- Globe / Web SVG icon -->
+  <g transform="translate(17, 13)" fill="none" stroke="#38bdf8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="9" cy="9" r="7.5"/>
+    <ellipse cx="9" cy="9" rx="3.4" ry="7.5"/>
+    <line x1="1.8" y1="9" x2="16.2" y2="9"/>
+    <path d="M 3.2 4.8 Q 9 6.2 14.8 4.8"/>
+    <path d="M 3.2 13.2 Q 9 11.8 14.8 13.2"/>
+  </g>
+
+  <!-- Tag & domain -->
+  <text x="46" y="16.5" class="tag" fill="#64748b">WEB · PLATFORM</text>
+  <text x="46" y="32.5" class="domain" fill="#e2e8f0">mavvlaptop.biz.id</text>
+
+  <!-- Live dot + external arrow -->
+  <circle cx="244" cy="22" r="3" fill="#38bdf8" class="dot"/>
+  <text x="262" y="26.5" text-anchor="end" class="arrow" fill="#94a3b8">&#8599;</text>
+</svg>

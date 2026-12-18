@@ -562,7 +562,7 @@ def generate_svg(rows_spans: List[List[Tuple[str, str, bool]]]) -> str:
     <g class="mono-git">
       <text x="566" y="481" class="commit-1" xml:space="preserve"><tspan fill="#f43f5e" font-weight="700">*</tspan> <tspan fill="#fbbf24">7f3a1c</tspan> <tspan fill="#38bdf8">(main)</tspan> <tspan fill="#e2e8f0">makasihtuhan.my.id - personal web</tspan></text>
       <text x="566" y="507" class="commit-2" xml:space="preserve"><tspan fill="#f43f5e" font-weight="700">*</tspan> <tspan fill="#fbbf24">4b9e2d</tspan> <tspan fill="#4ade80">(feat/3d)</tspan> <tspan fill="#e2e8f0">3d-test - 3D landing page</tspan></text>
-      <text x="566" y="533" class="commit-3" xml:space="preserve"><tspan fill="#f43f5e" font-weight="700">*</tspan> <tspan fill="#fbbf24">1c8d0a</tspan> <tspan fill="#c084fc">(video)</tspan> <tspan fill="#e2e8f0">motionpruy - motion pipeline</tspan></text>
+      <text x="566" y="533" class="commit-3" xml:space="preserve"><tspan fill="#f43f5e" font-weight="700">*</tspan> <tspan fill="#fbbf24">1c8d0a</tspan> <tspan fill="#c084fc">(web)</tspan> <tspan fill="#e2e8f0">mavvlaptop.biz.id - web platform</tspan></text>
     </g>
 
     <!-- Shell prompt + blinking cyan block cursor -->
@@ -589,8 +589,54 @@ def generate_svg(rows_spans: List[List[Tuple[str, str, bool]]]) -> str:
 '''
 
 
+def generate_web_badge_svg(domain: str, tag: str, accent: str) -> str:
+    """Generate a self-hosted terminal-styled clickable web card SVG with globe icon."""
+    safe_domain = html.escape(domain)
+    safe_tag = html.escape(tag)
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="276" height="44" viewBox="0 0 276 44" role="img" aria-label="{safe_domain}">
+  <title>{safe_domain}</title>
+  <style>
+    text {{
+      font-family: {FONT_STACK};
+      font-variant-ligatures: none;
+    }}
+    .tag {{ font-size: 9.5px; font-weight: 700; letter-spacing: 0.7px; }}
+    .domain {{ font-size: 12.5px; font-weight: 700; }}
+    .arrow {{ font-size: 13px; }}
+    @keyframes dotPulse {{
+      0%, 100% {{ opacity: 1; }}
+      50% {{ opacity: 0.35; }}
+    }}
+    .dot {{ animation: dotPulse 2.2s ease-in-out infinite; }}
+  </style>
+
+  <!-- Card background & border -->
+  <rect x="0.5" y="0.5" width="275" height="43" rx="6" fill="#0d131c" stroke="#334155" stroke-width="1"/>
+  <!-- Left accent bar -->
+  <rect x="0.5" y="0.5" width="4" height="43" rx="2" fill="{accent}"/>
+
+  <!-- Globe / Web SVG icon -->
+  <g transform="translate(17, 13)" fill="none" stroke="{accent}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="9" cy="9" r="7.5"/>
+    <ellipse cx="9" cy="9" rx="3.4" ry="7.5"/>
+    <line x1="1.8" y1="9" x2="16.2" y2="9"/>
+    <path d="M 3.2 4.8 Q 9 6.2 14.8 4.8"/>
+    <path d="M 3.2 13.2 Q 9 11.8 14.8 13.2"/>
+  </g>
+
+  <!-- Tag & domain -->
+  <text x="46" y="16.5" class="tag" fill="#64748b">{safe_tag}</text>
+  <text x="46" y="32.5" class="domain" fill="#e2e8f0">{safe_domain}</text>
+
+  <!-- Live dot + external arrow -->
+  <circle cx="244" cy="22" r="3" fill="{accent}" class="dot"/>
+  <text x="262" y="26.5" text-anchor="end" class="arrow" fill="#94a3b8">&#8599;</text>
+</svg>
+'''
+
+
 def update_readme(readme_path: Path) -> None:
-    """Update README.md with centered profile.svg and clean terminal-themed badges."""
+    """Update README.md with centered profile.svg and self-hosted SVG web cards."""
     content = (
         '<p align="center">\n'
         '  <a href="https://makasihtuhan.my.id" target="_blank" rel="noopener noreferrer">\n'
@@ -598,12 +644,12 @@ def update_readme(readme_path: Path) -> None:
         '  </a>\n'
         '</p>\n\n'
         '<p align="center">\n'
-        '  <a href="https://mavvlaptop.biz.id" target="_blank" rel="noopener noreferrer">\n'
-        '    <img src="https://img.shields.io/badge/WEB_01-mavvlaptop.biz.id-0d131c?style=flat-square&amp;labelColor=38bdf8" alt="mavvlaptop.biz.id" />\n'
+        '  <a href="https://makasihtuhan.my.id" target="_blank" rel="noopener noreferrer">\n'
+        '    <img src="./web-makasihtuhan.svg" alt="makasihtuhan.my.id" />\n'
         '  </a>\n'
         '  &nbsp;\n'
-        '  <a href="https://makasihtuhan.my.id" target="_blank" rel="noopener noreferrer">\n'
-        '    <img src="https://img.shields.io/badge/WEB_02-makasihtuhan.my.id-0d131c?style=flat-square&amp;labelColor=ef4444" alt="makasihtuhan.my.id" />\n'
+        '  <a href="https://mavvlaptop.biz.id" target="_blank" rel="noopener noreferrer">\n'
+        '    <img src="./web-mavvlaptop.svg" alt="mavvlaptop.biz.id" />\n'
         '  </a>\n'
         '</p>\n'
     )
@@ -614,10 +660,21 @@ def main() -> None:
     rows_spans, red_count = build_ascii_rows(INPUT_IMAGE)
     svg_text = generate_svg(rows_spans)
     OUTPUT_SVG.write_text(svg_text, encoding="utf-8")
+
+    (REPO_DIR / "web-makasihtuhan.svg").write_text(
+        generate_web_badge_svg("makasihtuhan.my.id", "WEB · PERSONAL", "#ef4444"),
+        encoding="utf-8",
+    )
+    (REPO_DIR / "web-mavvlaptop.svg").write_text(
+        generate_web_badge_svg("mavvlaptop.biz.id", "WEB · PLATFORM", "#38bdf8"),
+        encoding="utf-8",
+    )
+
     update_readme(README_PATH)
 
     size_kb = OUTPUT_SVG.stat().st_size / 1024.0
     print(f"Generated {OUTPUT_SVG} ({size_kb:.1f} KB)")
+    print(f"Generated web-makasihtuhan.svg & web-mavvlaptop.svg")
     print(f"ASCII grid: {ASCII_COLS}x{ASCII_ROWS}, Sharingan red cells: {red_count}")
     print(f"Updated {README_PATH}")
 
