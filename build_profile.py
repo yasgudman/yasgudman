@@ -560,7 +560,7 @@ def generate_svg(rows_spans: List[List[Tuple[str, str, bool]]]) -> str:
     <text x="566" y="442" class="panel-title" fill="#38bdf8">$ <tspan fill="#e2e8f0">git log --oneline -3</tspan></text>
 
     <g class="mono-git">
-      <text x="566" y="481" class="commit-1" xml:space="preserve"><tspan fill="#f43f5e" font-weight="700">*</tspan> <tspan fill="#fbbf24">7f3a1c</tspan> <tspan fill="#38bdf8">(main)</tspan> <tspan fill="#e2e8f0">mavvlaptop.biz.id - web platform</tspan></text>
+      <text x="566" y="481" class="commit-1" xml:space="preserve"><tspan fill="#f43f5e" font-weight="700">*</tspan> <tspan fill="#fbbf24">7f3a1c</tspan> <tspan fill="#38bdf8">(main)</tspan> <tspan fill="#e2e8f0">makasihtuhan.my.id - personal web</tspan></text>
       <text x="566" y="507" class="commit-2" xml:space="preserve"><tspan fill="#f43f5e" font-weight="700">*</tspan> <tspan fill="#fbbf24">4b9e2d</tspan> <tspan fill="#4ade80">(feat/3d)</tspan> <tspan fill="#e2e8f0">3d-test - 3D landing page</tspan></text>
       <text x="566" y="533" class="commit-3" xml:space="preserve"><tspan fill="#f43f5e" font-weight="700">*</tspan> <tspan fill="#fbbf24">1c8d0a</tspan> <tspan fill="#c084fc">(video)</tspan> <tspan fill="#e2e8f0">motionpruy - motion pipeline</tspan></text>
     </g>
@@ -590,11 +590,22 @@ def generate_svg(rows_spans: List[List[Tuple[str, str, bool]]]) -> str:
 
 
 def update_readme(readme_path: Path) -> None:
-    """Update README.md to display profile.svg centered at 100% width."""
+    """Update README.md with centered profile.svg and clean terminal-themed badges."""
     content = (
         '<p align="center">\n'
-        '  <img src="./profile.svg" alt="yasgudman terminal profile" width="100%" />\n'
-        "</p>\n"
+        '  <a href="https://makasihtuhan.my.id" target="_blank" rel="noopener noreferrer">\n'
+        '    <img src="./profile.svg" alt="yasgudman terminal profile" width="100%" />\n'
+        '  </a>\n'
+        '</p>\n\n'
+        '<p align="center">\n'
+        '  <a href="https://mavvlaptop.biz.id" target="_blank" rel="noopener noreferrer">\n'
+        '    <img src="https://img.shields.io/badge/WEB_01-mavvlaptop.biz.id-0d131c?style=flat-square&amp;labelColor=38bdf8" alt="mavvlaptop.biz.id" />\n'
+        '  </a>\n'
+        '  &nbsp;\n'
+        '  <a href="https://makasihtuhan.my.id" target="_blank" rel="noopener noreferrer">\n'
+        '    <img src="https://img.shields.io/badge/WEB_02-makasihtuhan.my.id-0d131c?style=flat-square&amp;labelColor=ef4444" alt="makasihtuhan.my.id" />\n'
+        '  </a>\n'
+        '</p>\n'
     )
     readme_path.write_text(content, encoding="utf-8")
 
