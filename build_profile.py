@@ -52,8 +52,10 @@ MONO_PALETTE = [
     "#f1f5f9",
 ]
 
-# Sharingan crimson highlight
+# Sharingan crimson highlight (glowing) & muted dark-red armor palette (no glow)
 SHARINGAN_COLOR = "#ff2a4b"
+ARMOR_DARK_COLOR = "#7a2333"
+ARMOR_LIGHT_COLOR = "#a63044"
 
 # Image preprocessing tuning
 CONTRAST_FACTOR = 1.25
@@ -98,6 +100,17 @@ def is_sharingan_red(
     if orig_lum < 36 or r < 102:
         return False
     return dom > 46 and r > g * 1.50 and r > b * 1.50
+
+
+def is_armor_red(r: int, g: int, b: int, row: int, rows: int) -> bool:
+    """
+    Detect Madara's dark crimson armor plates along the lower left/right edges
+    without touching warm skin tones or hair.
+    """
+    if row < int(rows * 0.55):
+        return False
+    dom = r - max(g, b)
+    return 32 <= r <= 105 and dom >= 14 and r > g * 1.50 and r > b * 1.50
 
 
 def build_ascii_rows(image_path: Path) -> Tuple[List[List[Tuple[str, str, bool]]], int]:
@@ -173,6 +186,8 @@ def build_ascii_rows(image_path: Path) -> Tuple[List[List[Tuple[str, str, bool]]
             if is_pupil:
                 red_flag = False
 
+            armor_flag = (not red_flag) and (not is_pupil) and is_armor_red(cr, cg, cb, y, ASCII_ROWS)
+
             if red_flag:
                 red_count += 1
                 color = SHARINGAN_COLOR
@@ -183,6 +198,14 @@ def build_ascii_rows(image_path: Path) -> Tuple[List[List[Tuple[str, str, bool]]
                 # Keep black pupil center visibly dark inside the glowing red Sharingan ring
                 ch = "."
                 color = MONO_PALETTE[0]
+            elif armor_flag:
+                # Subtle muted crimson for Madara's Sengoku armor plates (no glow)
+                if cr >= 52:
+                    ch = "#" if effective_lum >= 26 else "+"
+                    color = ARMOR_LIGHT_COLOR
+                else:
+                    ch = "=" if effective_lum >= 18 else "-"
+                    color = ARMOR_DARK_COLOR
             else:
                 # Zone-aware tonal mapping:
                 # - True black lineart/cracks/pupils (< 14): dark recess so lines pop
