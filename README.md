@@ -9,6 +9,10 @@
     <img src="./web-makasihtuhan.svg" alt="makasihtuhan.my.id" />
   </a>
   &nbsp;
+  <a href="https://pelataran.makasihtuhan.my.id" target="_blank" rel="noopener noreferrer">
+    <img src="./web-pelataran.svg" alt="pelataran.makasihtuhan.my.id" />
+  </a>
+  &nbsp;
   <a href="https://mavvlaptop.biz.id" target="_blank" rel="noopener noreferrer">
     <img src="./web-mavvlaptop.svg" alt="mavvlaptop.biz.id" />
   </a>

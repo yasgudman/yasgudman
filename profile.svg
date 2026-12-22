@@ -111,13 +111,16 @@
       100% { opacity: 1; transform: translateY(0); }
     }
     .commit-1 {
-      animation: fadeInCommit 0.55s ease-out 0.25s both;
+      animation: fadeInCommit 0.55s ease-out 0.20s both;
     }
     .commit-2 {
-      animation: fadeInCommit 0.55s ease-out 0.55s both;
+      animation: fadeInCommit 0.55s ease-out 0.45s both;
     }
     .commit-3 {
-      animation: fadeInCommit 0.55s ease-out 0.85s both;
+      animation: fadeInCommit 0.55s ease-out 0.70s both;
+    }
+    .commit-4 {
+      animation: fadeInCommit 0.55s ease-out 0.95s both;
     }
 
     @keyframes cursorBlink {
@@ -248,7 +251,7 @@
       <text x="584" y="137" xml:space="preserve"><tspan fill="#38bdf8">"alias"</tspan><tspan fill="#64748b">: </tspan><tspan fill="#fbbf24">"Yas"</tspan><tspan fill="#64748b">,</tspan></text>
       <text x="584" y="156" xml:space="preserve"><tspan fill="#38bdf8">"location"</tspan><tspan fill="#64748b">: </tspan><tspan fill="#a7f3d0">"Jakarta, ID"</tspan><tspan fill="#64748b">,</tspan></text>
       <text x="584" y="175" xml:space="preserve"><tspan fill="#38bdf8">"env"</tspan><tspan fill="#64748b">: </tspan><tspan fill="#a7f3d0">"Ubuntu VPS + tmux + Tailscale"</tspan><tspan fill="#64748b">,</tspan></text>
-      <text x="584" y="194" xml:space="preserve"><tspan fill="#38bdf8">"role"</tspan><tspan fill="#64748b">: </tspan><tspan fill="#f472b6">"Web 3D &amp; AI Agent Builder"</tspan></text>
+      <text x="584" y="194" xml:space="preserve"><tspan fill="#38bdf8">"role"</tspan><tspan fill="#64748b">: </tspan><tspan fill="#f472b6">"Roamer &amp; Mid Lane"</tspan></text>
       <text x="566" y="212" fill="#64748b">}</text>
     </g>
   </g>
@@ -326,16 +329,17 @@
     <rect x="550" y="424" width="556" height="160" rx="6" fill="#0d131c" stroke="#334155" stroke-width="1"/>
     <path d="M 550 430 Q 550 424 556 424 L 1100 424 Q 1106 424 1106 430 L 1106 452 L 550 452 Z" fill="#111927"/>
     <line x1="550" y1="452" x2="1106" y2="452" stroke="#334155" stroke-width="1"/>
-    <text x="566" y="442" class="panel-title" fill="#38bdf8">$ <tspan fill="#e2e8f0">git log --oneline -3</tspan></text>
+    <text x="566" y="442" class="panel-title" fill="#38bdf8">$ <tspan fill="#e2e8f0">git log --oneline -4</tspan></text>
 
     <g class="mono-git">
-      <text x="566" y="481" class="commit-1" xml:space="preserve"><tspan fill="#f43f5e" font-weight="700">*</tspan> <tspan fill="#fbbf24">7f3a1c</tspan> <tspan fill="#38bdf8">(main)</tspan> <tspan fill="#e2e8f0">makasihtuhan.my.id - personal web</tspan></text>
-      <text x="566" y="507" class="commit-2" xml:space="preserve"><tspan fill="#f43f5e" font-weight="700">*</tspan> <tspan fill="#fbbf24">4b9e2d</tspan> <tspan fill="#4ade80">(feat/3d)</tspan> <tspan fill="#e2e8f0">3d-test - 3D landing page</tspan></text>
-      <text x="566" y="533" class="commit-3" xml:space="preserve"><tspan fill="#f43f5e" font-weight="700">*</tspan> <tspan fill="#fbbf24">1c8d0a</tspan> <tspan fill="#c084fc">(web)</tspan> <tspan fill="#e2e8f0">mavvlaptop.biz.id - web platform</tspan></text>
+      <text x="566" y="476" class="commit-1" xml:space="preserve"><tspan fill="#f43f5e" font-weight="700">*</tspan> <tspan fill="#fbbf24">7f3a1c</tspan> <tspan fill="#38bdf8">(main)</tspan> <tspan fill="#e2e8f0">makasihtuhan.my.id - personal web</tspan></text>
+      <text x="566" y="498" class="commit-2" xml:space="preserve"><tspan fill="#f43f5e" font-weight="700">*</tspan> <tspan fill="#fbbf24">9a4e1b</tspan> <tspan fill="#f472b6">(app)</tspan> <tspan fill="#e2e8f0">pelataran.makasihtuhan.my.id - menfess</tspan></text>
+      <text x="566" y="520" class="commit-3" xml:space="preserve"><tspan fill="#f43f5e" font-weight="700">*</tspan> <tspan fill="#fbbf24">4b9e2d</tspan> <tspan fill="#4ade80">(feat/3d)</tspan> <tspan fill="#e2e8f0">3d-test - 3D landing page</tspan></text>
+      <text x="566" y="542" class="commit-4" xml:space="preserve"><tspan fill="#f43f5e" font-weight="700">*</tspan> <tspan fill="#fbbf24">1c8d0a</tspan> <tspan fill="#c084fc">(web)</tspan> <tspan fill="#e2e8f0">mavvlaptop.biz.id - kelompok sakit</tspan></text>
     </g>
 
     <!-- Shell prompt + blinking cyan block cursor -->
-    <text x="566" y="566" class="mono-git" xml:space="preserve"><tspan fill="#4ade80" font-weight="700">yasgudman@vps</tspan><tspan fill="#64748b">:</tspan><tspan fill="#38bdf8" font-weight="700">~</tspan><tspan fill="#94a3b8">$ </tspan><tspan class="cursor-blink" fill="#38bdf8">&#9608;</tspan></text>
+    <text x="566" y="569" class="mono-git" xml:space="preserve"><tspan fill="#4ade80" font-weight="700">yasgudman@vps</tspan><tspan fill="#64748b">:</tspan><tspan fill="#38bdf8" font-weight="700">~</tspan><tspan fill="#94a3b8">$ </tspan><tspan class="cursor-blink" fill="#38bdf8">&#9608;</tspan></text>
   </g>
 
   <!-- 6. BOTTOM NEOVIM POWERLINE BAR (height 32px) -->
