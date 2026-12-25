@@ -12,8 +12,12 @@
   <a href="https://pelataran.makasihtuhan.my.id" target="_blank" rel="noopener noreferrer">
     <img src="./web-pelataran.svg" alt="pelataran.makasihtuhan.my.id" />
   </a>
-  &nbsp;
+  <br />
   <a href="https://mavvlaptop.biz.id" target="_blank" rel="noopener noreferrer">
     <img src="./web-mavvlaptop.svg" alt="mavvlaptop.biz.id" />
+  </a>
+  &nbsp;
+  <a href="https://tothebone.me/" target="_blank" rel="noopener noreferrer">
+    <img src="./web-tothebone.svg" alt="tothebone.me" />
   </a>
 </p>
